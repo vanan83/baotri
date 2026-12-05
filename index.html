@@ -45,6 +45,8 @@ textarea.f{min-height:70px;resize:vertical}
 .empty{text-align:center;color:var(--mu);padding:22px 10px}.empty b{display:block;font-size:40px}
 .tag{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12.5px;font-weight:750;white-space:nowrap}
 .tag.over{background:var(--rdS);color:var(--rd)}.tag.soon{background:var(--amS);color:var(--amT)}.tag.ok{background:var(--gnS);color:var(--gn)}.tag.mu{background:var(--soft);color:var(--mu)}
+.fb{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}.fb>span{font-weight:750;color:var(--ac2)}.fb select{flex:1;min-width:200px;max-width:420px;font-weight:700}
+.famL{display:block;font-size:12px;color:var(--mu);margin-top:2px}
 .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .sum div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:9px 10px;text-align:center}
 .sum b{display:block;font-size:22px;line-height:1.2}.sum span{font-size:12.5px;color:var(--mu)}
@@ -60,6 +62,8 @@ textarea.f{min-height:70px;resize:vertical}
 .ac{display:flex;gap:12px;align-items:center;text-align:left;border:1px solid var(--bd);background:var(--card);border-radius:16px;padding:12px;width:100%}
 .ac:hover{border-color:var(--ac2)}.ac .cb{flex:1;min-width:0}.ac b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ac .s{display:block;font-size:13px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin{display:inline-block;max-width:100%;vertical-align:middle;font-size:13.5px;font-weight:800;color:var(--ac2);background:var(--soft);border:1px solid color-mix(in srgb,var(--ac2) 35%,transparent);border-radius:8px;padding:1px 8px;margin:3px 6px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.45}
+.pin.sm{font-size:12.5px;padding:0 7px;margin:0 2px}
 .ac.add{border-style:dashed;justify-content:center;color:var(--ac2);font-weight:750;min-height:68px}
 .qt{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .qt button{border:1.5px solid var(--bd);background:var(--card);border-radius:14px;padding:12px 6px;font-weight:700;display:grid;gap:2px;justify-items:center}
@@ -124,7 +128,7 @@ nav .bd{position:relative}nav .bd em{position:absolute;top:0;right:calc(50% - 22
 <nav id="nav" hidden><button data-nav="" class="bd"><i>🏠</i>Tổng quan<em id="nBadge" hidden></em></button><button data-nav="ls"><i>📜</i>Lịch sử</button><button data-nav="cd"><i>⚙️</i>Cài đặt</button></nav>
 <script>
 'use strict';
-const VERSION = '2026.12.05.2';
+const VERSION = '2026.12.05.4';
 const SERVER_URL = 'https://script.google.com/macros/s/AKfycbycEKAiJsP_dvhEimx4gaw0aJAVW_tvZ6V_1sc2-oGGjJ1WTngJk3gVTmVQopg1jd5x/exec';   // link /exec của Apps Script (20. SoBaoTri/Code.gs). Để trống = chỉ lưu trên máy này.
 
 // ===== LÕI SỔ BẢO TRÌ — BẮT ĐẦU (giống hệt trong Code.gs; sửa thì sửa cả hai) =====
@@ -161,6 +165,7 @@ function btClean(kind, x) {
   x = x || {};
   var o = { id: btId(x.id, kind.charAt(0)), updated: Number(x.updated) || 0, created: Number(x.created) || 0, del: !!x.del, by: btStr(x.by, 40), editBy: btStr(x.editBy, 40) };
   if (!o.id) return null;
+  if (x.fam) o.fam = btStr(x.fam, 40);
   if (kind === 'assets') {
     o.type = BT_TYPES[x.type] ? x.type : 'khac'; o.name = btStr(x.name, 60) || BT_TYPES[o.type].n; o.info = btStr(x.info, 120);
     o.since = btDate(x.since); o.note = btStr(x.note, 500); o.kmOn = !!(BT_TYPES[o.type].km || x.kmOn);
@@ -337,8 +342,17 @@ let dirty = LS.get('bt_dirty', null) || { assets: [], tasks: [], logs: [] };
 let me = LS.get('bt_me', null), lastSync = LS.get('bt_last', 0), syncing = false, syncT = 0, offline = false;
 const loggedIn = () => !SERVER_URL || !!LS.get('bt_tok', '');
 const isAdmin = () => !SERVER_URL || (me && me.role === 'Quản trị');
+const canUsers = () => SERVER_URL && me && (me.role === 'Quản trị' || me.role === 'Chủ gia đình');
 const live = k => Object.values(db[k]).filter(x => !x.del);
-const assetsLive = () => live('assets').sort((a, b) => (a.created || 0) - (b.created || 0));
+/* chia nhà: Quản trị thấy mọi nhà, chọn xem 1 nhà hay tất cả (người khác máy chủ chỉ gửi dữ liệu nhà mình) */
+const famOf = x => (x && x.fam) || 'admin';
+let fams = LS.get('bt_fams', {});
+const multiFam = () => SERVER_URL && me && me.role === 'Quản trị' && Object.keys(fams).length > 1;
+const famSel = () => { const f = multiFam() ? LS.get('bt_fsel', '') : ''; return fams[f] ? f : ''; };
+const famName = f => fams[f] || (me && me.fam === f ? me.famName : '') || f;
+const inFam = a => !!a && !a.del && (!famSel() || famOf(a) === famSel());
+const dueNow = () => btDue(db, today()).filter(x => inFam(x.a));
+const assetsLive = () => live('assets').filter(inFam).sort((a, b) => (a.created || 0) - (b.created || 0));
 const tasksOf = aid => live('tasks').filter(t => t.asset === aid).sort((a, b) => (a.created || 0) - (b.created || 0));
 const logsOf = aid => live('logs').filter(l => l.asset === aid);
 function persist() { LS.set('bt_db', db); LS.set('bt_dirty', dirty); }
@@ -376,6 +390,7 @@ async function sync(btn) {
     });
     db = nd; dirty = ndirty; lastSync = Date.now(); offline = false;
     if (r.me) { me = r.me; LS.set('bt_me', me); }
+    fams = r.fams || {}; LS.set('bt_fams', fams);
     LS.set('bt_last', lastSync); persist();
     return true;
   } catch (e) { if (e.net) offline = true; else if (!e.session && btn) toast(e.message, 1); return false; }
@@ -429,7 +444,7 @@ function render() {
   if (SERVER_URL && LS.get('bt_must', 0)) return renderPw(true);
   $('nav').hidden = false;
   $('nav').querySelectorAll('[data-nav]').forEach(b => b.setAttribute('aria-current', String(b.dataset.nav === view || (view === 'a' && b.dataset.nav === ''))));
-  const due = btDue(db, today()), over = due.filter(x => x.s.st === 'over').length;
+  const due = dueNow(), over = due.filter(x => x.s.st === 'over').length;
   $('nBadge').hidden = !due.length; $('nBadge').textContent = due.length; $('nBadge').style.background = over ? '' : 'var(--am)';
   $('ban').hidden = !!SERVER_URL; $('ban').textContent = 'Chưa nối máy chủ — dữ liệu chỉ lưu trên máy này (không nhận nhắc qua email).';
   $('fab').hidden = true;
@@ -440,41 +455,51 @@ function render() {
 }
 
 /* ================= TỔNG QUAN ================= */
+function aLabel(a) { return a ? a.name + (a.info ? ' · ' + a.info : '') : ''; }
+function pin(a, small) { return a && a.info ? '<span class="pin' + (small ? ' sm' : '') + '">' + esc(a.info) + '</span>' : ''; }
 function dueRow(x, showAsset) {
   const ty = TY(x.a);
-  return '<div class="dw ' + x.s.st + '"><span class="em">' + ty.i + '</span><div class="cb"><div class="t">' + esc(x.t.name) + '</div><div class="sm mu">' + (showAsset ? esc(x.a.name) + ' · ' : '') + cycleText(x.t) + '</div><div class="s">' + esc(btDueText(x.s)) + '</div></div><button class="b g s" data-done="' + x.t.id + '">✓ Đã làm</button></div>';
+  return '<div class="dw ' + x.s.st + '"><span class="em">' + ty.i + '</span><div class="cb"><div class="t">' + esc(x.t.name) + '</div><div class="sm mu">' + (showAsset ? '<b style="color:var(--tx)">' + esc(x.a.name) + '</b> ' + pin(x.a, 1) + ' · ' : '') + cycleText(x.t) + '</div><div class="s">' + esc(btDueText(x.s)) + '</div></div><button class="b g s" data-done="' + x.t.id + '">✓ Đã làm</button></div>';
 }
 function assetBadge(a) {
   const ss = tasksOf(a.id).map(t => btStatus(db, t, today()).st);
   const o = ss.filter(s => s === 'over').length, so = ss.filter(s => s === 'soon').length;
   return o ? '<span class="tag over">' + o + ' quá hạn</span>' : so ? '<span class="tag soon">' + so + ' sắp đến</span>' : ss.length ? '<span class="tag ok">ổn ✓</span>' : '<span class="tag mu">chưa có hạng mục</span>';
 }
+function famBar() {
+  if (!multiFam()) return '';
+  const cur = famSel(), ids = Object.keys(fams).sort((a, b) => a === 'admin' ? -1 : b === 'admin' ? 1 : fams[a].localeCompare(fams[b], 'vi'));
+  const cnt = f => live('assets').filter(a => famOf(a) === f).length;
+  return '<div class="fb noprint"><span>🏠 Xem nhà</span><select class="f" id="famS"><option value="">Tất cả các nhà (' + live('assets').length + ' thiết bị)</option>' +
+    ids.map(f => '<option value="' + esc(f) + '"' + (f === cur ? ' selected' : '') + '>Nhà ' + esc(fams[f]) + (f === 'admin' ? ' (của tôi)' : '') + ' — ' + cnt(f) + ' thiết bị</option>').join('') + '</select></div>';
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'famS') { LS.set('bt_fsel', e.target.value); lsA = ''; render(); } });
 function renderHome(due) {
   header('Sổ bảo trì', '🔧');
-  const as = assetsLive(), over = due.filter(x => x.s.st === 'over').length, nw = live('tasks').filter(t => db.assets[t.asset] && !db.assets[t.asset].del && btStatus(db, t, today()).st === 'new').length;
+  const as = assetsLive(), over = due.filter(x => x.s.st === 'over').length, nw = live('tasks').filter(t => inFam(db.assets[t.asset]) && btStatus(db, t, today()).st === 'new').length;
   if (!as.length) {
-    $('main').innerHTML = '<section class="box"><h2>👋 Bắt đầu</h2><p class="mu" style="margin:0 0 12px">Thêm xe hoặc đồ dùng trong nhà. App gợi ý sẵn các việc bảo trì (thay nhớt, lọc gió, lõi lọc nước, vệ sinh máy lạnh…), tự tính lần tiếp theo theo ngày / số km và nhắc khi đến hạn.</p><div class="qt">' +
+    $('main').innerHTML = famBar() + '<section class="box"><h2>👋 Bắt đầu</h2><p class="mu" style="margin:0 0 12px">Thêm xe hoặc đồ dùng trong nhà. App gợi ý sẵn các việc bảo trì (thay nhớt, lọc gió, lõi lọc nước, vệ sinh máy lạnh…), tự tính lần tiếp theo theo ngày / số km và nhắc khi đến hạn.</p><div class="qt">' +
       Object.keys(BT_TYPES).map(k => '<button data-newtype="' + k + '"><i>' + BT_TYPES[k].i + '</i>' + esc(BT_TYPES[k].n) + '</button>').join('') + '</div></section>';
     return;
   }
-  let h = '<div class="sum"><div class="' + (over ? 'rd' : '') + '"><b>' + over + '</b><span>Quá hạn</span></div><div class="' + (due.length - over ? 'am' : '') + '"><b>' + (due.length - over) + '</b><span>Sắp đến hạn</span></div><div><b>' + as.length + '</b><span>Thiết bị / xe</span></div></div>';
+  let h = famBar() + '<div class="sum"><div class="' + (over ? 'rd' : '') + '"><b>' + over + '</b><span>Quá hạn</span></div><div class="' + (due.length - over ? 'am' : '') + '"><b>' + (due.length - over) + '</b><span>Sắp đến hạn</span></div><div><b>' + as.length + '</b><span>Thiết bị / xe</span></div></div>';
   h += '<div class="cols"><section class="box"><h2>🔔 Việc cần làm <small>' + due.length + '</small></h2>' + (due.length ? due.map(x => dueRow(x, true)).join('') : '<div class="empty"><b>🎉</b>Không có việc nào sắp đến hạn.</div>') +
     (nw ? '<p class="note" style="margin:8px 0 0">📌 ' + nw + ' hạng mục chưa có mốc lần gần nhất — vào từng thiết bị bấm “✓ Đã làm” để ghi ngày đã làm, app mới tính được hạn.</p>' : '') + '</section>';
   h += '<section class="box"><h2>🧰 Thiết bị & phương tiện <small>' + as.length + '</small></h2><div class="ag">' + as.map(a => {
     const K = a.kmOn ? btKm(db, a.id, today()) : null;
-    return '<button class="ac" data-asset="' + a.id + '"><span class="em">' + TY(a).i + '</span><span class="cb"><b>' + esc(a.name) + '</b><span class="s">' + esc(a.info || TY(a).n) + (K ? ' · ' + nf(K.km) + ' km' + (K.est ? '*' : '') : '') + '</span>' + assetBadge(a) + '</span></button>';
+    return '<button class="ac" data-asset="' + a.id + '"><span class="em">' + TY(a).i + '</span><span class="cb"><b>' + esc(a.name) + '</b>' + pin(a) + (() => { const p = [a.name === TY(a).n ? '' : TY(a).n, K ? nf(K.km) + ' km' + (K.est ? '*' : '') : ''].filter(Boolean).join(' · '); return p ? '<span class="s">' + esc(p) + '</span>' : ''; })() + (multiFam() && !famSel() ? '<span class="famL">🏠 Nhà ' + esc(famName(famOf(a))) + '</span>' : '') + assetBadge(a) + '</span></button>';
   }).join('') + '<button class="ac add" data-newasset>＋ Thêm thiết bị / xe</button></div></section></div>';
   $('main').innerHTML = h;
 }
 
 /* ================= 1 THIẾT BỊ ================= */
 function renderAsset(a) {
-  header(a.name, TY(a).i, true);
+  header(aLabel(a), TY(a).i, true);
   const t0 = today(), ts = tasksOf(a.id), K = a.kmOn ? btKm(db, a.id, t0) : null, ls = logsOf(a.id).sort((p, q) => q.d.localeCompare(p.d) || (q.km || 0) - (p.km || 0));
   let cost = 0, costY = 0; ls.forEach(l => { cost += l.cost; if (l.d.slice(0, 4) === t0.slice(0, 4)) costY += l.cost; });
   const order = { over: 0, soon: 1, new: 2, nokm: 3, ok: 4 };
   const rows = ts.map(t => ({ t, s: btStatus(db, t, t0) })).sort((p, q) => order[p.s.st] - order[q.s.st]);
-  let h = '<div class="cols"><div><section class="box"><div class="mu sm" style="margin-bottom:8px">' + esc(TY(a).n) + (a.info ? ' · ' + esc(a.info) : '') + (a.since ? ' · dùng từ ' + vn(a.since) : '') + '</div>' +
+  let h = '<div class="cols"><div><section class="box"><div class="mu sm" style="margin-bottom:8px">' + pin(a) + ' ' + esc(TY(a).n) + (a.since ? ' · dùng từ ' + vn(a.since) : '') + '</div>' +
     (a.kmOn ? '<div class="kmb"><span>🛣️</span><span>' + (K ? '<b>' + nf(K.km) + ' km</b><br><span class="sm mu">' + (K.est ? 'ước tính hôm nay (ghi ' + nf(K.real) + ' km ngày ' + vn(K.d) + ', ~' + nf(K.rate) + ' km/ngày)' : 'ghi ngày ' + vn(K.d) + (K.rate ? ' · ~' + nf(K.rate) + ' km/ngày' : '')) + '</span>' : '<b>Chưa có số km</b>') + '</span><button class="b p s" data-km>Cập nhật km</button></div>' : '') +
     (a.note ? '<p class="sm mu" style="margin:0 0 10px">📝 ' + esc(a.note) + '</p>' : '') +
     '<h2>🧾 Hạng mục bảo trì <small>' + ts.length + '</small></h2>' +
@@ -492,7 +517,7 @@ function renderAsset(a) {
 }
 function logRow(l, showAsset) {
   const a = db.assets[l.asset], t = db.tasks[l.task];
-  return '<button class="lg" data-log="' + l.id + '"><span class="em" style="width:36px;height:36px;font-size:18px">' + (showAsset ? TY(a).i : '🔧') + '</span><span class="cb"><span class="t">' + esc(l.title || (t ? t.name : 'Sửa chữa')) + '</span><span class="s">' + vn(l.d) + (showAsset && a ? ' · ' + esc(a.name) : '') + (l.km ? ' · ' + nf(l.km) + ' km' : '') + (l.place ? ' · ' + esc(l.place) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></span><span class="c">' + (l.cost ? money(l.cost) : '') + (l.by ? '<small>' + esc(l.by) + '</small>' : '') + '</span></button>';
+  return '<button class="lg" data-log="' + l.id + '"><span class="em" style="width:36px;height:36px;font-size:18px">' + (showAsset ? TY(a).i : '🔧') + '</span><span class="cb"><span class="t">' + esc(l.title || (t ? t.name : 'Sửa chữa')) + '</span><span class="s">' + vn(l.d) + (showAsset && a ? ' · <b style="color:var(--tx)">' + esc(a.name) + '</b> ' + pin(a, 1) : '') + (l.km ? ' · ' + nf(l.km) + ' km' : '') + (l.place ? ' · ' + esc(l.place) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></span><span class="c">' + (l.cost ? money(l.cost) : '') + (l.by ? '<small>' + esc(l.by) + '</small>' : '') + '</span></button>';
 }
 
 /* nút trong trang */
@@ -532,10 +557,11 @@ function addTpl(a, el, list, baseKm) {
   return n;
 }
 function assetForm(a, presetType) {
-  const isNew = !a, f = a ? JSON.parse(JSON.stringify(a)) : { id: uid('a'), type: presetType || 'xemay', name: '', info: '', since: '', note: '', kmLog: [] };
+  const isNew = !a, f = a ? JSON.parse(JSON.stringify(a)) : { id: uid('a'), type: presetType || 'xemay', name: '', info: '', since: '', note: '', kmLog: [], fam: famSel() || (me && me.fam) || '' };
   const s = sheet(isNew ? 'Thêm thiết bị / xe' : 'Sửa: ' + a.name, '<div class="qt" id="aT" style="margin-bottom:12px">' + Object.keys(BT_TYPES).map(k => '<button type="button" data-ty="' + k + '" aria-pressed="' + (k === f.type) + '"><i>' + BT_TYPES[k].i + '</i>' + esc(BT_TYPES[k].n) + '</button>').join('') + '</div>' +
     '<label>Tên gọi<input class="f" id="aN" maxlength="60" value="' + esc(f.name) + '" placeholder="VD: Xe Wave của Bố, Máy lạnh phòng ngủ"></label>' +
-    '<label>Thông tin thêm<input class="f" id="aI" maxlength="120" value="' + esc(f.info) + '"></label>' +
+    (isNew && multiFam() ? '<label>Thuộc nhà<select class="f" id="aF">' + Object.keys(fams).map(k => '<option value="' + esc(k) + '"' + (k === (f.fam || 'admin') ? ' selected' : '') + '>Nhà ' + esc(fams[k]) + '</option>').join('') + '</select></label>' : '') +
+    '<label>Vị trí / biển số <span class="mu sm">(để phân biệt khi có nhiều cái giống nhau)</span><input class="f" id="aI" maxlength="120" value="' + esc(f.info) + '"></label>' +
     '<div class="gr2"><label>Mua / dùng từ<input class="f" id="aS" type="date" value="' + esc(f.since) + '"></label><label id="aKL">Số km hiện tại<input class="f" id="aK" inputmode="numeric" placeholder="VD: 12500"></label></div>' +
     '<label>Ghi chú<textarea class="f" id="aO" maxlength="500" placeholder="Nơi hay bảo dưỡng, số điện thoại thợ, loại nhớt / lõi lọc…">' + esc(f.note) + '</textarea></label>' +
     '<div id="aTp"></div><div class="errm" id="aE" hidden></div><button class="b p w" id="aGo">' + (isNew ? '＋ Thêm' : 'Lưu') + '</button>');
@@ -553,6 +579,7 @@ function assetForm(a, presetType) {
   q('#aGo').onclick = () => {
     const km = parseAmount(q('#aK').value);
     if (isNaN(km)) { q('#aE').textContent = 'Số km chưa đúng.'; q('#aE').hidden = false; return; }
+    if (q('#aF')) f.fam = q('#aF').value;
     f.name = q('#aN').value; f.info = q('#aI').value; f.since = q('#aS').value; f.note = q('#aO').value;
     if (km > 0 && BT_TYPES[f.type].km) f.kmLog = (f.kmLog || []).concat([{ d: today(), km }]);
     const saved = put('assets', f); if (!saved) return;
@@ -562,7 +589,7 @@ function assetForm(a, presetType) {
   };
 }
 async function delAsset(a) {
-  if (!await confirmBox('Xoá <b>' + esc(a.name) + '</b> cùng các hạng mục và lịch sử của nó?', 'Xoá', true)) return;
+  if (!await confirmBox('Xoá <b>' + esc(aLabel(a)) + '</b> cùng các hạng mục và lịch sử của nó?', 'Xoá', true)) return;
   tasksOf(a.id).forEach(t => { t.del = true; put('tasks', t); });
   logsOf(a.id).forEach(l => { l.del = true; put('logs', l); });
   a = Object.assign({}, a, { del: true }); put('assets', a);
@@ -613,7 +640,7 @@ function doneForm(a, t, l) {
   const isNew = !l, ts = tasksOf(a.id), K = a.kmOn ? btKm(db, a.id, today()) : null;
   const f = l ? Object.assign({}, l) : { id: uid('l'), asset: a.id, task: t ? t.id : '', d: today(), km: K ? K.km : 0, title: '', cost: 0, place: '', note: '' };
   if (isNew && !t) { const lastPlace = logsOf(a.id).sort((p, q) => q.d.localeCompare(p.d))[0]; if (lastPlace) f.place = lastPlace.place; }
-  const s = sheet(isNew ? '✓ Ghi đã làm — ' + a.name : 'Sửa lần ghi', '<label>Việc đã làm<select class="f" id="lT"><option value="">🔧 Sửa chữa / việc khác…</option>' + ts.map(x => '<option value="' + x.id + '"' + (x.id === f.task ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (f.task && !ts.find(x => x.id === f.task) && db.tasks[f.task] ? '<option value="' + f.task + '" selected>' + esc(db.tasks[f.task].name) + ' (đã xoá)</option>' : '') + '</select></label>' +
+  const s = sheet(isNew ? '✓ Ghi đã làm — ' + aLabel(a) : 'Sửa lần ghi', '<label>Việc đã làm<select class="f" id="lT"><option value="">🔧 Sửa chữa / việc khác…</option>' + ts.map(x => '<option value="' + x.id + '"' + (x.id === f.task ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (f.task && !ts.find(x => x.id === f.task) && db.tasks[f.task] ? '<option value="' + f.task + '" selected>' + esc(db.tasks[f.task].name) + ' (đã xoá)</option>' : '') + '</select></label>' +
     '<label id="lTiL">Nội dung<input class="f" id="lTi" maxlength="80" value="' + esc(f.title) + '" placeholder="VD: Thay lốp sau, sửa điện"></label>' +
     '<div class="gr2"><label>Ngày<input class="f" id="lD" type="date" value="' + esc(f.d) + '" max="' + today() + '"></label>' + (a.kmOn ? '<label>Số km lúc làm<input class="f" id="lK" inputmode="numeric" value="' + (f.km || '') + '"></label>' : '<span></span>') + '</div>' +
     (K && K.est && isNew ? '<p class="sm mu" style="margin:-6px 0 10px">Số km đang điền là ước tính — sửa theo đồng hồ xe cho đúng.</p>' : '') +
@@ -639,7 +666,7 @@ function doneForm(a, t, l) {
 }
 function kmForm(a) {
   const K = btKm(db, a.id, today());
-  const s = sheet('Cập nhật số km — ' + a.name, '<p class="mu sm" style="margin:0 0 10px">Xem số trên đồng hồ công-tơ-mét. Ghi vài lần (cách nhau vài tuần) để app ước tính được số km mỗi ngày và báo trước ngày đến hạn.</p>' +
+  const s = sheet('Cập nhật số km — ' + aLabel(a), '<p class="mu sm" style="margin:0 0 10px">Xem số trên đồng hồ công-tơ-mét. Ghi vài lần (cách nhau vài tuần) để app ước tính được số km mỗi ngày và báo trước ngày đến hạn.</p>' +
     '<div class="gr2"><label>Số km<input class="f" id="kK" inputmode="numeric" value="' + (K ? K.km : '') + '" style="font-size:20px;font-weight:800"></label><label>Ngày<input class="f" id="kD" type="date" value="' + today() + '" max="' + today() + '"></label></div><div class="errm" id="kE" hidden></div><button class="b p w" id="kGo">Lưu</button>' +
     ((a.kmLog || []).length ? '<div class="mh">Các lần ghi</div>' + a.kmLog.slice().reverse().slice(0, 12).map(r => '<div class="sm" style="padding:4px 2px;border-bottom:1px dashed var(--bd)">' + vn(r.d) + ' — <b>' + nf(r.km) + ' km</b></div>').join('') : ''));
   const q = k => s.el.querySelector(k);
@@ -657,14 +684,14 @@ function kmForm(a) {
 let lsA = '', lsY = '', lsQ = '';
 function filteredLogs() {
   const q = noAccent(lsQ).toLowerCase();
-  return live('logs').filter(l => db.assets[l.asset] && !db.assets[l.asset].del && (!lsA || l.asset === lsA) && (!lsY || l.d.slice(0, 4) === lsY) &&
+  return live('logs').filter(l => inFam(db.assets[l.asset]) && (!lsA || l.asset === lsA) && (!lsY || l.d.slice(0, 4) === lsY) &&
     (!q || noAccent([l.title, (db.tasks[l.task] || {}).name, l.place, l.note, db.assets[l.asset].name].join(' ')).toLowerCase().includes(q))).sort((p, q2) => q2.d.localeCompare(p.d) || (q2.km || 0) - (p.km || 0));
 }
 function renderLogs() {
   header('Lịch sử sửa chữa', '📜');
-  const all = live('logs'), years = [...new Set(all.map(l => l.d.slice(0, 4)))].sort().reverse(), list = filteredLogs();
+  const all = live('logs').filter(l => inFam(db.assets[l.asset])), years = [...new Set(all.map(l => l.d.slice(0, 4)))].sort().reverse(), list = filteredLogs();
   let cost = 0; list.forEach(l => cost += l.cost);
-  let h = '<section class="box"><div class="flt noprint"><select class="f" id="fA"><option value="">Tất cả thiết bị</option>' + assetsLive().map(a => '<option value="' + a.id + '"' + (a.id === lsA ? ' selected' : '') + '>' + TY(a).i + ' ' + esc(a.name) + '</option>').join('') + '</select>' +
+  let h = famBar() + '<section class="box"><div class="flt noprint"><select class="f" id="fA"><option value="">Tất cả thiết bị</option>' + assetsLive().map(a => '<option value="' + a.id + '"' + (a.id === lsA ? ' selected' : '') + '>' + TY(a).i + ' ' + esc(aLabel(a)) + '</option>').join('') + '</select>' +
     '<select class="f" id="fY"><option value="">Mọi năm</option>' + years.map(y => '<option' + (y === lsY ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></div>' +
     '<input class="f noprint" id="fQ" placeholder="🔍 Tìm: nhớt, lốp, tên tiệm…" value="' + esc(lsQ) + '" style="margin-bottom:10px">' +
     '<div class="sum" style="grid-template-columns:1fr 1fr"><div><b>' + list.length + '</b><span>Lần ghi</span></div><div><b>' + money(cost) + '</b><span>Tổng chi phí</span></div></div>' +
@@ -743,13 +770,19 @@ function renderSettings() {
   header('Cài đặt', '⚙️');
   const perm = 'Notification' in window ? Notification.permission : 'none';
   let h = '';
-  if (SERVER_URL && me) h += '<section class="box"><h2>👤 ' + esc(me.name) + ' <small>' + esc(me.username) + ' · ' + esc(me.role) + '</small></h2><div class="gr2"><button class="b" data-pw>🔑 Đổi mật khẩu</button><button class="b ghost" data-out>🚪 Đăng xuất</button></div></section>';
+  if (SERVER_URL && me) h += '<section class="box"><h2>👤 ' + esc(me.name) + ' <small>' + esc(me.username) + ' · ' + esc(me.role) + (me.famName && me.role !== 'Quản trị' ? ' · nhà ' + esc(me.famName) : '') + '</small></h2><div class="gr2"><button class="b" data-pw>🔑 Đổi mật khẩu</button><button class="b ghost" data-out>🚪 Đăng xuất</button></div></section>';
   h += '<section class="box"><h2>🔔 Nhắc việc</h2>' +
-    (SERVER_URL && me ? '<label class="sw"><input type="checkbox" id="nOn"' + (me.nhac ? ' checked' : '') + '> Gửi email cho tôi khi có việc sắp đến / quá hạn</label><div class="row" style="margin-bottom:8px"><input class="f" id="nEm" type="email" placeholder="Email nhận nhắc" value="' + esc(me.email || '') + '"><button class="b p" id="nSave">Lưu</button></div><p class="mu sm" style="margin:0 0 10px">Máy chủ kiểm tra lúc 7h sáng mỗi ngày, chỉ gửi khi có việc mới đến hạn (việc quá hạn nhắc lại mỗi tuần). Chưa ai nhập email thì gửi về Gmail của chủ máy chủ.</p><button class="b ghost w" id="nTest" style="margin-bottom:12px">✉️ Gửi thử email ngay</button>' : '<p class="mu sm">Nhắc qua email cần nối máy chủ.</p>') +
+    (SERVER_URL && me ? '<label class="sw"><input type="checkbox" id="nOn"' + (me.nhac ? ' checked' : '') + '> Gửi email cho tôi khi có việc sắp đến / quá hạn</label><div class="row" style="margin-bottom:8px"><input class="f" id="nEm" type="email" placeholder="Email nhận nhắc" value="' + esc(me.email || '') + '"><button class="b p" id="nSave">Lưu</button></div><p class="mu sm" style="margin:0 0 10px">Máy chủ kiểm tra lúc 7h sáng mỗi ngày, chỉ gửi khi có việc mới đến hạn (việc quá hạn nhắc lại mỗi tuần). Mỗi người tự nhập email của mình; email chỉ có việc của nhà mình.</p><button class="b ghost w" id="nTest" style="margin-bottom:12px">✉️ Gửi thử email ngay</button>' : '<p class="mu sm">Nhắc qua email cần nối máy chủ.</p>') +
     '<div style="font-weight:650;margin-bottom:6px">Thông báo trên máy này</div>' +
     (perm === 'granted' ? '<p class="sm" style="margin:0">✅ Đã bật — mỗi ngày lần đầu mở app sẽ báo nếu có việc đến hạn.</p>' : perm === 'denied' ? '<p class="sm mu" style="margin:0">Đã bị chặn — bật lại trong cài đặt trình duyệt.</p>' : perm === 'none' ? '<p class="sm mu" style="margin:0">Trình duyệt này không hỗ trợ. iPhone: cài app lên Màn hình chính trước (Safari › Chia sẻ › Thêm vào MH chính).</p>' : '<button class="b w" id="nPerm">🔔 Bật thông báo trên máy này</button>') + '</section>';
-  if (SERVER_URL && isAdmin()) h += '<section class="box"><h2>👨‍👩‍👧 Tài khoản gia đình</h2><div id="uL"><div class="empty" style="padding:10px">Đang tải…</div></div>' +
-    '<div class="gr2" style="margin-top:10px"><input class="f" id="uU" placeholder="Tên đăng nhập (vd: me, 0912…)" autocapitalize="none" autocomplete="off"><input class="f" id="uN" placeholder="Tên hiển thị (vd: Mẹ)"></div><div class="errm" id="uE" hidden style="margin-top:8px"></div><button class="b p w" style="margin-top:8px" id="uAdd">＋ Thêm người (mật khẩu ban đầu = tên đăng nhập)</button></section>';
+  if (canUsers()) {
+    const adm = isAdmin(), fl = Object.keys(fams).length ? fams : { admin: me.famName || me.name };
+    h += '<section class="box"><h2>👨‍👩‍👧 ' + (adm ? 'Tài khoản các gia đình' : 'Tài khoản nhà ' + esc(me.famName || me.name)) + '</h2>' +
+      '<p class="mu sm" style="margin:0 0 8px">' + (adm ? 'Tạo <b>Chủ gia đình</b> để mỗi nhà có sổ riêng: chủ hộ tự thêm người nhà, mỗi nhà chỉ thấy dữ liệu nhà mình, Quản trị thấy tất cả.' : 'Thêm người trong nhà: họ thấy và ghi chung sổ bảo trì của nhà mình, tự nhập email để nhận nhắc.') + '</p>' +
+      '<div id="uL"><div class="empty" style="padding:10px">Đang tải…</div></div>' +
+      (adm ? '<label style="margin-top:10px">Loại tài khoản<select class="f" id="uK"><option value="head">🏠 Chủ gia đình mới (nhà riêng)</option>' + Object.keys(fl).map(k => '<option value="m:' + esc(k) + '">👤 Thành viên nhà ' + esc(fl[k]) + '</option>').join('') + '</select></label>' : '') +
+      '<div class="gr2" style="margin-top:10px"><input class="f" id="uU" placeholder="Tên đăng nhập (vd: me, 0912…)" autocapitalize="none" autocomplete="off"><input class="f" id="uN" placeholder="Tên hiển thị (vd: Mẹ, Anh Hùng)"></div><div class="errm" id="uE" hidden style="margin-top:8px"></div><button class="b p w" style="margin-top:8px" id="uAdd">＋ Thêm tài khoản (mật khẩu ban đầu = tên đăng nhập)</button></section>';
+  }
   h += '<section class="box"><h2>💾 Dữ liệu</h2><div class="gr2">' + (SERVER_URL ? '<button class="b" data-sync>⟳ Đồng bộ ngay</button>' : '<button class="b" data-bk>⬇️ Sao lưu (tệp)</button>') + '<button class="b" data-xall>📥 Xuất Excel</button></div>' +
     (SERVER_URL ? '' : '<button class="b ghost w" style="margin-top:8px" data-rs>⬆️ Khôi phục từ tệp sao lưu</button><input type="file" id="rsF" accept=".json,application/json" hidden>') +
     '<p class="mu sm" style="margin:10px 0 0">' + live('assets').length + ' thiết bị · ' + live('tasks').length + ' hạng mục · ' + live('logs').length + ' lần ghi' + (SERVER_URL ? ' · đồng bộ lần cuối ' + (lastSync ? fmtTime(lastSync) : 'chưa') : '') + '</p></section>';
@@ -763,13 +796,19 @@ function renderSettings() {
   if (q('#nTest')) q('#nTest').onclick = async () => { try { const r = await api('testMail', [], q('#nTest')); toast('Đã gửi tới ' + r.to + ' (' + r.n + ' việc)'); } catch (e) { toast(e.message, 1); } };
   if (q('#nPerm')) q('#nPerm').onclick = async () => { try { const p = await Notification.requestPermission(); if (p === 'granted') { LS.del('bt_notified'); notifyDue(true); } renderSettings(); } catch (e) {} };
   if (q('[data-sync]')) q('[data-sync]').onclick = e => sync(e.currentTarget).then(ok => { if (ok) { toast('Đã đồng bộ ✓'); renderSettings(); } });
-  q('[data-xall]').onclick = () => exportXlsx(live('logs').filter(l => db.assets[l.asset] && !db.assets[l.asset].del).sort((p, q2) => q2.d.localeCompare(p.d)));
+  q('[data-xall]').onclick = () => exportXlsx(live('logs').filter(l => inFam(db.assets[l.asset])).sort((p, q2) => q2.d.localeCompare(p.d)));
   if (q('[data-bk]')) q('[data-bk]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'sobaotri', v: VERSION, db })], { type: 'application/json' })); a.download = 'So_bao_tri_sao_luu_' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); };
   if (q('[data-rs]')) { q('[data-rs]').onclick = () => $('rsF').click(); $('rsF').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); if (!j.db || !j.db.assets) throw 0; if (!await confirmBox('Thay toàn bộ dữ liệu trên máy bằng tệp sao lưu?', 'Khôi phục', true)) return; db = { assets: {}, tasks: {}, logs: {} }; KS.forEach(k => Object.values(j.db[k] || {}).forEach(x => { const c = btClean(k, x); if (c) db[k][c.id] = c; })); persist(); toast('Đã khôi phục'); render(); } catch (x) { toast('Tệp không đúng', 1); } }; }
   if (q('#uL')) loadUsers();
   if (q('#uAdd')) q('#uAdd').onclick = async () => {
     const u = q('#uU').value.trim().toLowerCase(), n = q('#uN').value.trim();
-    try { const r = await api('saveUser', [{ isNew: true, username: u, name: n, role: 'Thành viên' }], q('#uAdd')); q('#uU').value = q('#uN').value = ''; q('#uE').hidden = true; drawUsers(r); copyText('Sổ bảo trì của gia đình\nMở: ' + location.origin + location.pathname + '\nTên đăng nhập: ' + u + ' · Mật khẩu: ' + u, '— gửi cho ' + n); }
+    const k = q('#uK') ? q('#uK').value : 'm:', head = k === 'head';
+    try {
+      const r = await api('saveUser', [{ isNew: true, username: u, name: n, role: head ? 'Chủ gia đình' : 'Thành viên', fam: head ? '' : k.slice(2) }], q('#uAdd'));
+      q('#uU').value = q('#uN').value = ''; q('#uE').hidden = true; drawUsers(r);
+      if (head) syncSoon(0);
+      copyText('Sổ bảo trì ' + (head ? 'cho gia đình bạn' : 'của gia đình') + '\nMở: ' + location.origin + location.pathname + '\nTên đăng nhập: ' + u + ' · Mật khẩu: ' + u + (head ? '\nBạn là chủ gia đình: vào Cài đặt để thêm người nhà và nhập email nhận nhắc.' : '\nVào Cài đặt › Nhắc việc để nhập email nhận nhắc.'), '— gửi cho ' + n);
+    }
     catch (e) { q('#uE').textContent = e.message; q('#uE').hidden = false; }
   };
 }
@@ -780,12 +819,15 @@ async function saveNotify(btn) {
 async function loadUsers() { try { drawUsers(await api('listUsers', [], null, true)); } catch (e) { if ($('uL')) $('uL').innerHTML = '<div class="errm">' + esc(e.message) + '</div>'; } }
 function drawUsers(list) {
   const el = $('uL'); if (!el) return;
-  el.innerHTML = list.map(u => '<div class="ul"><span class="em" style="width:38px;height:38px;font-size:16px">' + (u.role === 'Quản trị' ? '🛡️' : '👤') + '</span><span class="cb"><b>' + esc(u.name) + (u.me ? ' (bạn)' : '') + (u.active ? '' : ' <span class="tag over">đã khoá</span>') + '</b><span>' + esc(u.username) + ' · ' + esc(u.role) + (u.nhac && u.email ? ' · ✉️ nhận nhắc' : '') + (u.lastLogin ? ' · vào ' + esc(u.lastLogin.slice(5)) : '') + '</span></span>' +
-    (u.me ? '' : '<button class="b s" data-um="' + esc(u.username) + '">⋯</button>') + '</div>').join('');
+  const adm = isAdmin(), ord = f => f === 'admin' ? '' : ' ' + (list.find(x => x.fam === f && x.role === 'Chủ gia đình') || { famName: f }).famName;
+  list = list.slice().sort((a, b) => ord(a.fam).localeCompare(ord(b.fam), 'vi') || (a.role === 'Chủ gia đình' ? -1 : b.role === 'Chủ gia đình' ? 1 : 0));
+  let lastF = null;
+  el.innerHTML = list.map(u => (adm && u.fam !== lastF ? '<div class="mh">🏠 Nhà ' + esc((lastF = u.fam, u.famName || u.fam)) + (u.fam === 'admin' ? ' (của tôi)' : '') + '</div>' : '') + '<div class="ul"><span class="em" style="width:38px;height:38px;font-size:16px">' + (u.role === 'Quản trị' ? '🛡️' : u.role === 'Chủ gia đình' ? '🏠' : '👤') + '</span><span class="cb"><b>' + esc(u.name) + (u.me ? ' (bạn)' : '') + (u.active ? '' : ' <span class="tag over">đã khoá</span>') + '</b><span>' + esc(u.username) + ' · ' + esc(u.role) + (u.nhac && u.email ? ' · ✉️ nhận nhắc' : '') + (u.lastLogin ? ' · vào ' + esc(u.lastLogin.slice(5)) : '') + '</span></span>' +
+    (u.me || (!adm && u.role !== 'Thành viên') ? '' : '<button class="b s" data-um="' + esc(u.username) + '">⋯</button>') + '</div>').join('');
   el.onclick = e => {
     const b = e.target.closest('[data-um]'); if (!b) return;
     const u = list.find(x => x.username === b.dataset.um);
-    const s = sheet(u.name + ' (' + u.username + ')', '<div style="display:grid;gap:8px"><button class="b w" data-a="role">' + (u.role === 'Quản trị' ? '👤 Đổi thành Thành viên' : '🛡️ Cho làm Quản trị') + '</button><button class="b w" data-a="reset">🔄 Đặt lại mật khẩu = tên đăng nhập</button><button class="b w" data-a="lock">' + (u.active ? '🔒 Khoá tài khoản' : '🔓 Mở khoá') + '</button><button class="b r w" data-a="del">🗑 Xoá tài khoản</button></div>');
+    const s = sheet(u.name + ' (' + u.username + ')', '<div style="display:grid;gap:8px">' + (adm && u.fam === 'admin' && u.role !== 'Chủ gia đình' ? '<button class="b w" data-a="role">' + (u.role === 'Quản trị' ? '👤 Đổi thành Thành viên' : '🛡️ Cho làm Quản trị') + '</button>' : '') + '<button class="b w" data-a="reset">🔄 Đặt lại mật khẩu = tên đăng nhập</button><button class="b w" data-a="lock">' + (u.active ? '🔒 Khoá tài khoản' : '🔓 Mở khoá') + '</button><button class="b r w" data-a="del">🗑 Xoá tài khoản</button></div>');
     s.el.onclick = async ev => {
       const a = ev.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
       try {
@@ -793,7 +835,7 @@ function drawUsers(list) {
         if (k === 'role') r = await api('saveUser', [{ username: u.username, name: u.name, role: u.role === 'Quản trị' ? 'Thành viên' : 'Quản trị', active: u.active }], a);
         else if (k === 'lock') r = await api('saveUser', [{ username: u.username, name: u.name, role: u.role, active: !u.active }], a);
         else if (k === 'reset') { if (!await confirmBox('Đặt lại mật khẩu của ' + esc(u.name) + ' thành <b>' + esc(u.username) + '</b>?', 'Đặt lại')) return; r = await api('resetPassword', [u.username], a); toast('Mật khẩu mới: ' + u.username); }
-        else if (k === 'del') { if (!await confirmBox('Xoá tài khoản <b>' + esc(u.name) + '</b>? (Dữ liệu đã ghi vẫn giữ.)', 'Xoá', true)) return; r = await api('deleteUser', [u.username], a); }
+        else if (k === 'del') { if (!await confirmBox('Xoá tài khoản <b>' + esc(u.name) + '</b>?' + (u.role === 'Chủ gia đình' ? ' Thiết bị của nhà này vẫn giữ (Quản trị vẫn xem được).' : ' (Dữ liệu đã ghi vẫn giữ.)'), 'Xoá', true)) return; r = await api('deleteUser', [u.username], a); }
         s.close(); drawUsers(r);
       } catch (x) { toast(x.message, 1); }
     };
@@ -802,7 +844,7 @@ function drawUsers(list) {
 
 /* ================= ĐĂNG NHẬP ================= */
 function logout(msg) {
-  LS.del('bt_tok'); LS.del('bt_me'); LS.del('bt_must'); LS.del('bt_db'); LS.del('bt_dirty'); LS.del('bt_last');
+  LS.del('bt_tok'); LS.del('bt_me'); LS.del('bt_must'); LS.del('bt_db'); LS.del('bt_dirty'); LS.del('bt_last'); LS.del('bt_fams'); LS.del('bt_fsel'); fams = {};
   me = null; db = { assets: {}, tasks: {}, logs: {} }; dirty = { assets: [], tasks: [], logs: [] }; lastSync = 0;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   view = ''; curAsset = '';
@@ -842,10 +884,10 @@ async function notifyDue(force) {
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted' || !loggedIn()) return;
     const t0 = today(); if (!force && LS.get('bt_notified', '') === t0) return;
-    const due = btDue(db, t0); if (!due.length) return;
+    const due = btDue(db, t0).filter(x => !SERVER_URL || !me || famOf(x.a) === (me.fam || 'admin')); if (!due.length) return;
     const over = due.filter(x => x.s.st === 'over').length;
     const title = '🔧 ' + (over ? over + ' việc quá hạn' : '') + (over && due.length - over ? ', ' : '') + (due.length - over ? (due.length - over) + ' việc sắp đến hạn' : '');
-    const body = due.slice(0, 4).map(x => x.a.name + ': ' + x.t.name).join('\n') + (due.length > 4 ? '\n…' : '');
+    const body = due.slice(0, 4).map(x => aLabel(x.a) + ': ' + x.t.name).join('\n') + (due.length > 4 ? '\n…' : '');
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) await reg.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'bt-due' });
     else new Notification(title, { body, icon: 'icon-192.png', tag: 'bt-due' });
