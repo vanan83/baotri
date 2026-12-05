@@ -16,7 +16,7 @@
 <style>
 :root{--bg:#f1f4fa;--card:#fff;--tx:#111a2e;--mu:#5b6478;--bd:#d8deea;--ac:#1e40af;--ac2:#2563eb;--soft:#e0e9ff;--am:#f59e0b;--amS:#fef3c7;--amT:#92400e;--rd:#c62828;--rdS:#fee2e2;--gn:#047857;--gnS:#d1fae5}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#141b2e;--tx:#e6ebf7;--mu:#9aa5bd;--bd:#27314a;--ac:#1e3a8a;--ac2:#4f7cf0;--soft:#1b2747;--amS:#3b2d0c;--amT:#fcd34d;--rd:#f87171;--rdS:#3b1414;--gn:#34d399;--gnS:#0f3326}}
-*{box-sizing:border-box}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%;overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.6;cursor:default}
 :focus-visible{outline:2px solid var(--am);outline-offset:2px}
@@ -33,7 +33,11 @@ main{padding:12px 14px}
 .box h2{margin:0 0 10px;font-size:18px;color:var(--ac2);display:flex;align-items:center;gap:8px}.box h2 small{margin-left:auto;color:var(--mu);font-weight:500;font-size:13px}
 .mu{color:var(--mu)}.sm{font-size:13.5px}
 label{display:grid;gap:5px;font-weight:650;font-size:14px;margin-bottom:12px}
-.f{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;background:var(--card)}.f:focus{outline:none;border-color:var(--ac2);box-shadow:0 0 0 3px var(--soft)}
+.f{width:100%;min-width:0;max-width:100%;font:inherit;font-size:16px;color:var(--tx);border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;background:var(--card)}
+/* iPhone: chữ ô nhập < 16px thì Safari tự phóng to khi bấm; ô ngày có bề rộng riêng làm tràn khung */
+input,select,textarea,button{font:inherit}input,select,textarea{font-size:16px}
+input[type=date].f{-webkit-appearance:none;appearance:none;display:block;min-height:44px;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}
+label,.gr2>*,.gr3>*,.flt>*{min-width:0}.f:focus{outline:none;border-color:var(--ac2);box-shadow:0 0 0 3px var(--soft)}
 textarea.f{min-height:70px;resize:vertical}
 .row{display:flex;gap:8px;align-items:center}.row>.f{flex:1;min-width:0}
 .b{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:10px 14px;font-weight:700;background:var(--soft);color:var(--ac2);white-space:nowrap}
@@ -91,9 +95,10 @@ textarea.f{min-height:70px;resize:vertical}
 .tpl .r{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd)}.tpl .r:last-child{border:0}
 .tpl input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac2)}.tpl .cy{font-size:12.5px;color:var(--mu)}
 .tpl .nm{font:inherit;font-weight:650;color:var(--tx);background:transparent;border:1px solid transparent;border-bottom:1px dashed var(--bd);border-radius:8px;padding:4px 6px;min-width:0;width:100%}.tpl .nm:focus{outline:none;border-color:var(--ac2);background:var(--card)}.tpl .nm::placeholder{font-weight:500;color:var(--mu)}
-.tpl .cyc{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}.tpl .cyc select,.tpl .cyc input{padding:6px 8px;font-size:14px;flex:1;min-width:120px}
+.tpl .cyc{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}.tpl .cyc select,.tpl .cyc input{padding:6px 8px;font-size:16px;flex:1;min-width:120px}
 .tpl .r.x{background:var(--soft)}.tpl .add{display:block;width:100%;padding:11px;border:0;background:transparent;color:var(--ac2);font-weight:750;text-align:center;cursor:pointer}.tpl .add:hover{background:var(--soft)}
-.tpl input[type=date]{grid-column:2/4;padding:6px 8px;font-size:14px}
+.tpl input[type=date]{grid-column:2/4;padding:6px 8px;font-size:16px;min-height:40px}
+.tpl .r>*{min-width:0}
 .ul{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--bd)}.ul:last-child{border:0}.ul .cb{flex:1;min-width:0}.ul .cb span{display:block;font-size:13px;color:var(--mu)}
 .sw{display:flex;align-items:center;gap:10px;font-weight:650;margin:0 0 10px}.sw input{width:22px;height:22px;accent-color:var(--ac2)}
 /* thanh dưới */
@@ -106,7 +111,7 @@ nav .bd{position:relative}nav .bd em{position:absolute;top:0;right:calc(50% - 22
 /* bảng nổi */
 .ov{position:fixed;inset:0;z-index:30;background:rgba(5,12,30,.5);display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:700px){.ov{align-items:center;padding:20px}}
-.sh{background:var(--card);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:6px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.3)}
+.sh{background:var(--card);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:6px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.3)}
 @media(min-width:700px){.sh{border-radius:20px}}
 .shh{position:sticky;top:0;background:var(--card);display:flex;align-items:center;gap:8px;padding:10px 0 8px;z-index:2}.shh h3{margin:0 auto 0 0;font-size:18px}
 .shh button{border:0;background:var(--soft);border-radius:10px;width:36px;height:36px;font-size:18px;color:var(--mu)}
@@ -131,7 +136,7 @@ nav .bd{position:relative}nav .bd em{position:absolute;top:0;right:calc(50% - 22
 <nav id="nav" hidden><button data-nav="" class="bd"><i>🏠</i>Tổng quan<em id="nBadge" hidden></em></button><button data-nav="ls"><i>📜</i>Lịch sử</button><button data-nav="cd"><i>⚙️</i>Cài đặt</button></nav>
 <script>
 'use strict';
-const VERSION = '2026.12.05.6';
+const VERSION = '2026.12.05.7';
 const SERVER_URL = 'https://script.google.com/macros/s/AKfycbycEKAiJsP_dvhEimx4gaw0aJAVW_tvZ6V_1sc2-oGGjJ1WTngJk3gVTmVQopg1jd5x/exec';   // link /exec của Apps Script (20. SoBaoTri/Code.gs). Để trống = chỉ lưu trên máy này.
 
 // ===== LÕI SỔ BẢO TRÌ — BẮT ĐẦU (giống hệt trong Code.gs; sửa thì sửa cả hai) =====
