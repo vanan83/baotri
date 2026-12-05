@@ -128,7 +128,7 @@ nav .bd{position:relative}nav .bd em{position:absolute;top:0;right:calc(50% - 22
 <nav id="nav" hidden><button data-nav="" class="bd"><i>🏠</i>Tổng quan<em id="nBadge" hidden></em></button><button data-nav="ls"><i>📜</i>Lịch sử</button><button data-nav="cd"><i>⚙️</i>Cài đặt</button></nav>
 <script>
 'use strict';
-const VERSION = '2026.12.05.4';
+const VERSION = '2026.12.05.5';
 const SERVER_URL = 'https://script.google.com/macros/s/AKfycbycEKAiJsP_dvhEimx4gaw0aJAVW_tvZ6V_1sc2-oGGjJ1WTngJk3gVTmVQopg1jd5x/exec';   // link /exec của Apps Script (20. SoBaoTri/Code.gs). Để trống = chỉ lưu trên máy này.
 
 // ===== LÕI SỔ BẢO TRÌ — BẮT ĐẦU (giống hệt trong Code.gs; sửa thì sửa cả hai) =====
@@ -807,7 +807,7 @@ function renderSettings() {
       const r = await api('saveUser', [{ isNew: true, username: u, name: n, role: head ? 'Chủ gia đình' : 'Thành viên', fam: head ? '' : k.slice(2) }], q('#uAdd'));
       q('#uU').value = q('#uN').value = ''; q('#uE').hidden = true; drawUsers(r);
       if (head) syncSoon(0);
-      copyText('Sổ bảo trì ' + (head ? 'cho gia đình bạn' : 'của gia đình') + '\nMở: ' + location.origin + location.pathname + '\nTên đăng nhập: ' + u + ' · Mật khẩu: ' + u + (head ? '\nBạn là chủ gia đình: vào Cài đặt để thêm người nhà và nhập email nhận nhắc.' : '\nVào Cài đặt › Nhắc việc để nhập email nhận nhắc.'), '— gửi cho ' + n);
+      copyText(shareText({ username: u, name: n, role: head ? 'Chủ gia đình' : 'Thành viên', famName: head ? n : (fams[k.slice(2)] || (me && me.famName) || '') }, true), '— dán gửi cho ' + n);
     }
     catch (e) { q('#uE').textContent = e.message; q('#uE').hidden = false; }
   };
@@ -817,24 +817,42 @@ async function saveNotify(btn) {
   catch (e) { toast(e.message, 1); $('nOn').checked = !!(me && me.nhac); }
 }
 async function loadUsers() { try { drawUsers(await api('listUsers', [], null, true)); } catch (e) { if ($('uL')) $('uL').innerHTML = '<div class="errm">' + esc(e.message) + '</div>'; } }
+/** Nội dung gửi cho người được cấp tài khoản (dán qua Zalo / tin nhắn). */
+function shareText(u, fresh) {
+  const head = u.role === 'Chủ gia đình', link = location.origin + location.pathname;
+  return '🔧 SỔ BẢO TRÌ — xe máy, ô tô & đồ dùng trong nhà\n' +
+    'Chào ' + u.name + ', đây là tài khoản ' + (head ? 'chủ gia đình' : 'của bạn') + (u.famName ? ' (nhà ' + u.famName + ')' : '') + ':\n\n' +
+    '👉 Mở app: ' + link + '\n' +
+    '👤 Tên đăng nhập: ' + u.username + '\n' +
+    '🔑 Mật khẩu' + (fresh ? '' : ' ban đầu') + ': ' + u.username + (fresh ? '' : ' (nếu đã đổi thì dùng mật khẩu mới)') + '\n\n' +
+    'Cách dùng:\n' +
+    '1. Đăng nhập → thêm xe / thiết bị (ghi biển số hoặc vị trí như Tầng 2 để phân biệt), chọn các việc bảo trì gợi ý.\n' +
+    '2. Làm xong việc nào bấm "✓ Đã làm", ghi chi phí → app tự tính lần tiếp theo.\n' +
+    '3. Cài đặt › Nhắc việc: nhập email của bạn để được nhắc khi đến hạn' + (head ? '.\n4. Cài đặt › Tài khoản: thêm người trong nhà để cùng xem, cùng ghi.' : '.') + '\n' +
+    '📲 Cài lên màn hình điện thoại: iPhone — Safari › Chia sẻ › Thêm vào MH chính; Android — Chrome › ⋮ › Cài đặt ứng dụng.\n' +
+    'Muốn đổi mật khẩu: Cài đặt › Đổi mật khẩu (không bắt buộc).';
+}
 function drawUsers(list) {
   const el = $('uL'); if (!el) return;
   const adm = isAdmin(), ord = f => f === 'admin' ? '' : ' ' + (list.find(x => x.fam === f && x.role === 'Chủ gia đình') || { famName: f }).famName;
   list = list.slice().sort((a, b) => ord(a.fam).localeCompare(ord(b.fam), 'vi') || (a.role === 'Chủ gia đình' ? -1 : b.role === 'Chủ gia đình' ? 1 : 0));
   let lastF = null;
   el.innerHTML = list.map(u => (adm && u.fam !== lastF ? '<div class="mh">🏠 Nhà ' + esc((lastF = u.fam, u.famName || u.fam)) + (u.fam === 'admin' ? ' (của tôi)' : '') + '</div>' : '') + '<div class="ul"><span class="em" style="width:38px;height:38px;font-size:16px">' + (u.role === 'Quản trị' ? '🛡️' : u.role === 'Chủ gia đình' ? '🏠' : '👤') + '</span><span class="cb"><b>' + esc(u.name) + (u.me ? ' (bạn)' : '') + (u.active ? '' : ' <span class="tag over">đã khoá</span>') + '</b><span>' + esc(u.username) + ' · ' + esc(u.role) + (u.nhac && u.email ? ' · ✉️ nhận nhắc' : '') + (u.lastLogin ? ' · vào ' + esc(u.lastLogin.slice(5)) : '') + '</span></span>' +
-    (u.me || (!adm && u.role !== 'Thành viên') ? '' : '<button class="b s" data-um="' + esc(u.username) + '">⋯</button>') + '</div>').join('');
+    (u.me || (!adm && u.role !== 'Thành viên') ? '' : '<button class="b s" data-uc="' + esc(u.username) + '" title="Sao chép link + tài khoản để gửi">📋 Gửi</button><button class="b s" data-um="' + esc(u.username) + '">⋯</button>') + '</div>').join('');
   el.onclick = e => {
+    const c = e.target.closest('[data-uc]');
+    if (c) { const u = list.find(x => x.username === c.dataset.uc); return copyText(shareText(u), '— dán gửi cho ' + u.name); }
     const b = e.target.closest('[data-um]'); if (!b) return;
     const u = list.find(x => x.username === b.dataset.um);
-    const s = sheet(u.name + ' (' + u.username + ')', '<div style="display:grid;gap:8px">' + (adm && u.fam === 'admin' && u.role !== 'Chủ gia đình' ? '<button class="b w" data-a="role">' + (u.role === 'Quản trị' ? '👤 Đổi thành Thành viên' : '🛡️ Cho làm Quản trị') + '</button>' : '') + '<button class="b w" data-a="reset">🔄 Đặt lại mật khẩu = tên đăng nhập</button><button class="b w" data-a="lock">' + (u.active ? '🔒 Khoá tài khoản' : '🔓 Mở khoá') + '</button><button class="b r w" data-a="del">🗑 Xoá tài khoản</button></div>');
+    const s = sheet(u.name + ' (' + u.username + ')', '<div style="display:grid;gap:8px"><button class="b p w" data-a="copy">📋 Sao chép thông tin để gửi</button>' + (adm && u.fam === 'admin' && u.role !== 'Chủ gia đình' ? '<button class="b w" data-a="role">' + (u.role === 'Quản trị' ? '👤 Đổi thành Thành viên' : '🛡️ Cho làm Quản trị') + '</button>' : '') + '<button class="b w" data-a="reset">🔄 Đặt lại mật khẩu = tên đăng nhập</button><button class="b w" data-a="lock">' + (u.active ? '🔒 Khoá tài khoản' : '🔓 Mở khoá') + '</button><button class="b r w" data-a="del">🗑 Xoá tài khoản</button></div>');
     s.el.onclick = async ev => {
       const a = ev.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
       try {
         let r;
+        if (k === 'copy') { s.close(); return copyText(shareText(u), '— dán gửi cho ' + u.name); }
         if (k === 'role') r = await api('saveUser', [{ username: u.username, name: u.name, role: u.role === 'Quản trị' ? 'Thành viên' : 'Quản trị', active: u.active }], a);
         else if (k === 'lock') r = await api('saveUser', [{ username: u.username, name: u.name, role: u.role, active: !u.active }], a);
-        else if (k === 'reset') { if (!await confirmBox('Đặt lại mật khẩu của ' + esc(u.name) + ' thành <b>' + esc(u.username) + '</b>?', 'Đặt lại')) return; r = await api('resetPassword', [u.username], a); toast('Mật khẩu mới: ' + u.username); }
+        else if (k === 'reset') { if (!await confirmBox('Đặt lại mật khẩu của ' + esc(u.name) + ' thành <b>' + esc(u.username) + '</b>?', 'Đặt lại')) return; r = await api('resetPassword', [u.username], a); copyText(shareText(u, true), '— mật khẩu mới: ' + u.username + ', dán gửi cho ' + u.name); }
         else if (k === 'del') { if (!await confirmBox('Xoá tài khoản <b>' + esc(u.name) + '</b>?' + (u.role === 'Chủ gia đình' ? ' Thiết bị của nhà này vẫn giữ (Quản trị vẫn xem được).' : ' (Dữ liệu đã ghi vẫn giữ.)'), 'Xoá', true)) return; r = await api('deleteUser', [u.username], a); }
         s.close(); drawUsers(r);
       } catch (x) { toast(x.message, 1); }
