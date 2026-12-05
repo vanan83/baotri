@@ -89,7 +89,10 @@ textarea.f{min-height:70px;resize:vertical}
 .chips button[aria-pressed=true]{border-color:var(--ac2);color:var(--ac2);background:var(--soft);font-weight:700}
 .tpl{border:1px solid var(--bd);border-radius:14px;overflow:hidden;margin-bottom:12px}
 .tpl .r{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd)}.tpl .r:last-child{border:0}
-.tpl input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac2)}.tpl .nm{font-weight:650}.tpl .cy{font-size:12.5px;color:var(--mu)}
+.tpl input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac2)}.tpl .cy{font-size:12.5px;color:var(--mu)}
+.tpl .nm{font:inherit;font-weight:650;color:var(--tx);background:transparent;border:1px solid transparent;border-bottom:1px dashed var(--bd);border-radius:8px;padding:4px 6px;min-width:0;width:100%}.tpl .nm:focus{outline:none;border-color:var(--ac2);background:var(--card)}.tpl .nm::placeholder{font-weight:500;color:var(--mu)}
+.tpl .cyc{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}.tpl .cyc select,.tpl .cyc input{padding:6px 8px;font-size:14px;flex:1;min-width:120px}
+.tpl .r.x{background:var(--soft)}.tpl .add{display:block;width:100%;padding:11px;border:0;background:transparent;color:var(--ac2);font-weight:750;text-align:center;cursor:pointer}.tpl .add:hover{background:var(--soft)}
 .tpl input[type=date]{grid-column:2/4;padding:6px 8px;font-size:14px}
 .ul{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--bd)}.ul:last-child{border:0}.ul .cb{flex:1;min-width:0}.ul .cb span{display:block;font-size:13px;color:var(--mu)}
 .sw{display:flex;align-items:center;gap:10px;font-weight:650;margin:0 0 10px}.sw input{width:22px;height:22px;accent-color:var(--ac2)}
@@ -128,7 +131,7 @@ nav .bd{position:relative}nav .bd em{position:absolute;top:0;right:calc(50% - 22
 <nav id="nav" hidden><button data-nav="" class="bd"><i>🏠</i>Tổng quan<em id="nBadge" hidden></em></button><button data-nav="ls"><i>📜</i>Lịch sử</button><button data-nav="cd"><i>⚙️</i>Cài đặt</button></nav>
 <script>
 'use strict';
-const VERSION = '2026.12.05.5';
+const VERSION = '2026.12.05.6';
 const SERVER_URL = 'https://script.google.com/macros/s/AKfycbycEKAiJsP_dvhEimx4gaw0aJAVW_tvZ6V_1sc2-oGGjJ1WTngJk3gVTmVQopg1jd5x/exec';   // link /exec của Apps Script (20. SoBaoTri/Code.gs). Để trống = chỉ lưu trên máy này.
 
 // ===== LÕI SỔ BẢO TRÌ — BẮT ĐẦU (giống hệt trong Code.gs; sửa thì sửa cả hai) =====
@@ -507,7 +510,7 @@ function renderAsset(a) {
       '<div class="sm mu">Chu kỳ: ' + cycleText(t) + (s.last ? ' · lần gần nhất ' + vn(s.last.d) + (s.last.km ? ' (' + nf(s.last.km) + ' km)' : '') : '') + '</div>' +
       (s.st === 'new' || s.st === 'nokm' ? '' : '<div class="bar"><i style="width:' + Math.round(s.frac * 100) + '%"></i></div>') +
       '<div class="s">' + esc(btDueText(s)) + '</div><div class="acts"><button class="b g s" data-done="' + t.id + '">✓ Đã làm</button><button class="b s" data-task="' + t.id + '">✏️ Sửa</button></div></div>').join('') : '<div class="empty" style="padding:12px">Chưa có hạng mục nào.</div>') +
-    '<div class="gr2" style="margin-top:6px"><button class="b" data-newtask>＋ Hạng mục</button><button class="b" data-tpl>💡 Gợi ý theo loại</button></div></section></div>' +
+    '<div class="gr2" style="margin-top:6px"><button class="b" data-newtask>＋ Hạng mục</button><button class="b" data-tpl>💡 Thêm nhiều việc</button></div></section></div>' +
     '<div><section class="box"><h2>📜 Lịch sử <small>' + ls.length + ' lần · ' + money(cost) + '</small></h2>' + (costY && costY !== cost ? '<p class="sm mu" style="margin:-6px 0 8px">Năm ' + t0.slice(0, 4) + ': ' + money(costY) + '</p>' : '') +
     (ls.length ? ls.map(l => logRow(l, false)).join('') : '<div class="empty" style="padding:12px">Chưa ghi lần nào. Bấm “✓ Đã làm” ở hạng mục, hoặc “＋ Ghi sửa chữa”.</div>') +
     '<button class="b w" style="margin-top:10px" data-newlog>＋ Ghi sửa chữa / việc khác</button></section>' +
@@ -539,22 +542,43 @@ $('main').addEventListener('click', e => {
 });
 
 /* ---------------- thêm / sửa thiết bị ---------------- */
+const CYC_M = [[30, '1 tháng'], [60, '2 tháng'], [90, '3 tháng'], [180, '6 tháng'], [365, '1 năm'], [730, '2 năm'], [0, 'Không theo ngày']];
+/** Danh sách việc khi thêm thiết bị: gợi ý (sửa được tên) + việc tự đặt tên. */
 function tplRows(type, existing) {
   const ex = (existing || []).map(t => noAccent(t.name).toLowerCase());
   const list = (BT_TPL[type] || []).filter(x => !ex.includes(noAccent(x[0]).toLowerCase()));
-  if (!list.length) return '';
-  return '<div style="font-weight:650;font-size:14px;margin-bottom:6px">Hạng mục gợi ý <span class="mu sm" style="font-weight:500">— bỏ chọn việc không cần; ngày = lần gần nhất đã làm (để trống = hôm nay)</span></div><div class="tpl">' +
-    list.map((x, i) => '<div class="r"><input type="checkbox" data-ti="' + i + '" checked><span class="nm">' + esc(x[0]) + '</span><span class="cy">' + cycleText({ days: x[1], km: x[2] }) + '</span><input class="f" type="date" data-td="' + i + '" max="' + today() + '" aria-label="Lần gần nhất: ' + esc(x[0]) + '"></div>').join('') + '</div>';
+  return '<div style="font-weight:650;font-size:14px;margin-bottom:6px">Việc bảo trì <span class="mu sm" style="font-weight:500">— bỏ chọn việc không cần, bấm vào tên để sửa; ngày = lần gần nhất đã làm (để trống = hôm nay)</span></div><div class="tpl" data-ty="' + esc(type) + '">' +
+    list.map(x => '<div class="r" data-days="' + x[1] + '" data-km="' + (x[2] || 0) + '"><input type="checkbox" checked aria-label="Chọn"><input class="nm" maxlength="80" value="' + esc(x[0]) + '"><span class="cy">' + cycleText({ days: x[1], km: BT_TYPES[type] && BT_TYPES[type].km ? x[2] : 0 }) + '</span><input class="f" type="date" max="' + today() + '" aria-label="Lần gần nhất"></div>').join('') +
+    '<button type="button" class="add" data-tadd>＋ Thêm việc khác (tự đặt tên)</button></div>';
 }
-function addTpl(a, el, list, baseKm) {
-  let n = 0;
-  list.forEach((x, i) => {
-    const c = el.querySelector('[data-ti="' + i + '"]'); if (!c || !c.checked) return;
-    const dd = el.querySelector('[data-td="' + i + '"]').value || today();
-    put('tasks', { id: uid('t'), asset: a.id, name: x[0], days: x[1], km: a.kmOn ? x[2] : 0, startD: dd, startKm: a.kmOn && dd === today() ? baseKm : 0 });
-    n++;
-  });
-  return n;
+function customRow(type) {
+  const km = BT_TYPES[type] && BT_TYPES[type].km;
+  return '<div class="r x"><input type="checkbox" checked aria-label="Chọn"><input class="nm" maxlength="80" placeholder="Tên việc, vd: Thay lõi lọc gió"><span class="cy">tự thêm</span>' +
+    '<div class="cyc"><select class="f" data-cd aria-label="Chu kỳ">' + CYC_M.map(c => '<option value="' + c[0] + '"' + (c[0] === 180 ? ' selected' : '') + '>' + (c[0] ? 'Mỗi ' + c[1] : c[1]) + '</option>').join('') + '</select>' +
+    (km ? '<input class="f" data-ck inputmode="numeric" placeholder="hoặc mỗi … km">' : '') + '</div>' +
+    '<input class="f" type="date" max="' + today() + '" aria-label="Lần gần nhất"></div>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-tadd]'); if (!b) return;
+  const box = b.closest('.tpl'); b.insertAdjacentHTML('beforebegin', customRow(box.dataset.ty));
+  const nm = b.previousElementSibling.querySelector('.nm'); nm.focus();
+});
+/** Tạo các việc đã chọn. Trả số việc; việc tự thêm thiếu tên / thiếu chu kỳ thì báo lỗi (null). */
+function readTpl(el) {
+  const rows = [...el.querySelectorAll('.tpl .r')], out = [];
+  for (const r of rows) {
+    if (!r.querySelector('input[type=checkbox]').checked) continue;
+    const name = r.querySelector('.nm').value.trim(), cd = r.querySelector('[data-cd]'), ck = r.querySelector('[data-ck]');
+    const days = cd ? +cd.value : +r.dataset.days, km = ck ? (parseAmount(ck.value) || 0) : +r.dataset.km;
+    if (!name) { if (cd) { r.querySelector('.nm').focus(); return { err: 'Nhập tên cho việc tự thêm (hoặc bỏ chọn dòng đó).' }; } continue; }
+    if (!days && !km) return { err: '“' + name + '”: chọn chu kỳ theo tháng hoặc nhập số km.' };
+    out.push({ name, days, km, d: r.querySelector('input[type=date]').value || today() });
+  }
+  return { list: out };
+}
+function addTpl(a, list, baseKm) {
+  list.forEach(x => put('tasks', { id: uid('t'), asset: a.id, name: x.name, days: x.days, km: a.kmOn ? x.km : 0, startD: x.d, startKm: a.kmOn && x.d === today() ? baseKm : 0 }));
+  return list.length;
 }
 function assetForm(a, presetType) {
   const isNew = !a, f = a ? JSON.parse(JSON.stringify(a)) : { id: uid('a'), type: presetType || 'xemay', name: '', info: '', since: '', note: '', kmLog: [], fam: famSel() || (me && me.fam) || '' };
@@ -579,11 +603,13 @@ function assetForm(a, presetType) {
   q('#aGo').onclick = () => {
     const km = parseAmount(q('#aK').value);
     if (isNaN(km)) { q('#aE').textContent = 'Số km chưa đúng.'; q('#aE').hidden = false; return; }
+    const tl = isNew ? readTpl(s.el) : { list: [] };
+    if (tl.err) { q('#aE').textContent = tl.err; q('#aE').hidden = false; return; }
     if (q('#aF')) f.fam = q('#aF').value;
     f.name = q('#aN').value; f.info = q('#aI').value; f.since = q('#aS').value; f.note = q('#aO').value;
     if (km > 0 && BT_TYPES[f.type].km) f.kmLog = (f.kmLog || []).concat([{ d: today(), km }]);
     const saved = put('assets', f); if (!saved) return;
-    let n = 0; if (isNew) n = addTpl(saved, s.el, (BT_TPL[f.type] || []), km);
+    let n = 0; if (isNew) n = addTpl(saved, tl.list, km);
     s.close();
     if (isNew) { location.hash = 'a=' + saved.id; toast('Đã thêm ' + saved.name + (n ? ' + ' + n + ' hạng mục' : '')); } else toast('Đã lưu');
   };
@@ -596,11 +622,13 @@ async function delAsset(a) {
   location.hash = ''; toast('Đã xoá');
 }
 function tplForm(a) {
-  const html = tplRows(a.type, tasksOf(a.id));
-  if (!html) return toast('Đã có đủ các hạng mục gợi ý cho loại này', 1);
-  const list = (BT_TPL[a.type] || []).filter(x => !tasksOf(a.id).map(t => noAccent(t.name).toLowerCase()).includes(noAccent(x[0]).toLowerCase()));
-  const s = sheet('Thêm hạng mục gợi ý', html + '<button class="b p w" id="tpGo">＋ Thêm các mục đã chọn</button>');
-  s.el.querySelector('#tpGo').onclick = () => { const K = a.kmOn ? btKm(db, a.id, today()) : null; const n = addTpl(a, s.el, list, K ? K.km : 0); s.close(); toast('Đã thêm ' + n + ' hạng mục'); };
+  const s = sheet('Thêm việc bảo trì', tplRows(a.type, tasksOf(a.id)) + '<div class="errm" id="tpE" hidden></div><button class="b p w" id="tpGo">＋ Thêm các việc đã chọn</button>');
+  if (!s.el.querySelector('.tpl .r')) s.el.querySelector('[data-tadd]').click();
+  s.el.querySelector('#tpGo').onclick = () => {
+    const t = readTpl(s.el); if (t.err) { s.el.querySelector('#tpE').textContent = t.err; s.el.querySelector('#tpE').hidden = false; return; }
+    if (!t.list.length) return toast('Chưa chọn việc nào', 1);
+    const K = a.kmOn ? btKm(db, a.id, today()) : null; const n = addTpl(a, t.list, K ? K.km : 0); s.close(); toast('Đã thêm ' + n + ' việc');
+  };
 }
 
 /* ---------------- hạng mục ---------------- */
