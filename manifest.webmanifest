@@ -1,0 +1,16 @@
+{
+ "name": "Sổ bảo trì",
+ "short_name": "Bảo trì",
+ "description": "Sổ bảo trì xe máy, ô tô & đồ gia dụng: nhớ lần thay nhớt, lõi lọc, vệ sinh máy lạnh; tự tính hạn theo ngày / km và nhắc qua email",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f1f4fa",
+ "theme_color": "#1e40af",
+ "lang": "vi",
+ "icons": [
+  { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+  { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+  { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+ ]
+}
